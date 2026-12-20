@@ -1,0 +1,40 @@
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Counts the total of an order, in cents.
+///
+/// Input:  {"items": [{"price": 1250, "qty": 2}, {"price": 300, "qty": 1}]}
+/// Output: the same data, plus "total": 2800 and "items_count": 2
+pub fn handle(mut data: Value) -> Result<Value, String> {
+    let Some(items) = data.get("items").and_then(Value::as_array) else {
+        return Err(String::from("items must be an array"));
+    };
+
+    let mut total: i64 = 0;
+    let mut count: i64 = 0;
+    for item in items {
+        let Some(price) = item.get("price").and_then(Value::as_i64) else {
+            return Err(String::from("price must be an integer"));
+        };
+        let Some(qty) = item.get("qty").and_then(Value::as_i64) else {
+            return Err(String::from("qty must be an integer"));
+        };
+        if price < 0 || qty < 0 {
+            return Err(String::from("price and qty must not be negative"));
+        }
+        // Checked arithmetic: a huge order is an error, not a wrong total.
+        let Some(line) = price.checked_mul(qty) else {
+            return Err(String::from("the order is too large"));
+        };
+        let Some(sum) = total.checked_add(line) else {
+            return Err(String::from("the order is too large"));
+        };
+        total = sum;
+        count += 1;
+    }
+
+    data.set("total", Value::from(total));
+    data.set("items_count", Value::from(count));
+    Ok(data)
+}
