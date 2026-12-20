@@ -1,0 +1,8 @@
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Fails the task. The node gets the message as the error text.
+pub fn handle(_data: Value) -> Result<Value, String> {
+    Err(String::from("my custom user error"))
+}

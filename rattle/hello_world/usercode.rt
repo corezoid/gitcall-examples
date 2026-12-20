@@ -1,0 +1,14 @@
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Adds a greeting to the task data.
+pub fn handle(mut data: Value) -> Result<Value, String> {
+    let name = match data.get("name").and_then(Value::as_str) {
+        Some(name) => String::from(name),
+        None => String::from("world"),
+    };
+
+    data.set("hello", Value::from(format!("Hello, {name}!")));
+    Ok(data)
+}
