@@ -14,6 +14,7 @@ contracts and proofs, published by Anthropic as a research preview.
 | [`hello_world`](./hello_world) | Read a field, add a field |
 | [`user_error`](./user_error) | Fail the task with your own message |
 | [`order_total`](./order_total) | Arrays, integers, checked arithmetic, input validation |
+| [`proved_discount`](./proved_discount) | A contract that the build proves |
 
 ## Connect an example
 
@@ -62,6 +63,58 @@ pub fn handle(mut data: Value) -> Result<Value, String> {
 
 A number keeps its original text. Data that your code does not change goes back unchanged, for example `1.50` stays `1.50`.
 
+## Proofs
+
+GitCall checks the proofs of the whole program when it builds the node. If a
+statement has no proof, the build fails and the build log shows the statement.
+The last line of a successful build log is `proofs: CHECKED`.
+
+What you get with no extra work: Rattle proves that code in the Rust dialect is
+memory safe. The code may still return an error, stop or give a wrong answer.
+
+To prove more, write a contract. This function promises that a discount is
+never above 50 percent:
+
+```rust
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Keeps a discount between 0 and 50 percent, whatever the task says.
+pub fn safe_discount(percent: u64) -> u64
+    ensures { result ≤ 50 }
+{
+    if percent > 50 { 50 } else { percent }
+}
+
+pub fn handle(mut data: Value) -> Result<Value, String> {
+    let Some(asked) = data.get("discount").and_then(Value::as_i64) else {
+        return Err(String::from("discount must be an integer"));
+    };
+    let percent = if asked < 0 { 0 } else { asked as u64 };
+    data.set("discount", Value::from(safe_discount(percent) as i64));
+    Ok(data)
+}
+```
+
+`{"discount": 80}` gives `{"discount": 50}`. Now make a mistake: write
+`percent > 60` in place of `percent > 50`. The build fails, and the log names
+an input that breaks the promise: `args.percent` = `51`.
+
+- `requires { ... }` is what the caller must ensure. `ensures { ... }` is what
+  the function promises. The text in the braces is mathematics, not Rattle code.
+- Rattle tries to prove each contract automatically. If it can't, simplify the
+  contract, or write the proof by hand: keep the code in a Git repository and
+  add the folders `proofs/`, `specs/` and `lemmas/` beside `usercode.rt`. See the
+  [language guide](https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md).
+- A proof can't use axioms.
+- To build without proofs, add this line to `usercode.rt`:
+  `// gitcall: unproved`. The log then says `proofs: OFF`. Nothing checks the
+  contracts, and even safe code can corrupt its own memory.
+
+A checked proof covers what the contract says, and nothing more. Rattle is
+experimental and has known bugs, so do not use the result as a security guarantee.
+
 ## Limits
 
 - Only the Rattle standard library is available. There is no package manager and no HTTP client.
@@ -69,7 +122,8 @@ A number keeps its original text. Data that your code does not change goes back 
 - A build script is not supported.
 - One task runs for 30 seconds at most.
 - Task data: 16 MiB at most. JSON nesting: 128 levels at most.
-- **GitCall builds the code without proofs.** You can write `requires` and `ensures` contracts, but GitCall does not check them. The result is not a verified program.
+- One build has 2 GiB of memory and 5 minutes. A usual build takes 1 to 2 minutes, because it checks the proofs.
+- Proofs need GitCall 2.12.3 or later. GitCall 2.12.2 builds the same code but does not check the contracts.
 
 ## Links
 

@@ -1,0 +1,19 @@
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Keeps a discount between 0 and 50 percent, whatever the task says.
+pub fn safe_discount(percent: u64) -> u64
+    ensures { result ≤ 50 }
+{
+    if percent > 50 { 50 } else { percent }
+}
+
+pub fn handle(mut data: Value) -> Result<Value, String> {
+    let Some(asked) = data.get("discount").and_then(Value::as_i64) else {
+        return Err(String::from("discount must be an integer"));
+    };
+    let percent = if asked < 0 { 0 } else { asked as u64 };
+    data.set("discount", Value::from(safe_discount(percent) as i64));
+    Ok(data)
+}
