@@ -1,0 +1,43 @@
+#![dialect(Rust)]
+
+use gitcall::Value;
+
+/// Counts the amounts above a limit. The contract says that the answer is exact:
+/// `specs.above` is defined in `specs/Lib.antt`. The build proves it for every
+/// input, with the loop invariant from `proofs/Invariants.antt`.
+#[total]
+pub fn count_above(amounts: &[u32], limit: u32) -> usize
+    ensures { result ≡ specs.above limit amounts.now }
+{
+    let mut count = 0;
+    for &x in amounts {
+        if x > limit {
+            count += 1;
+        }
+    }
+    count
+}
+
+/// Input: {"amounts": [10, 200, 300], "limit": 100}
+/// Output: the same data, plus "above": 2
+pub fn handle(mut data: Value) -> Result<Value, String> {
+    let Some(limit) = data.get("limit").and_then(Value::as_i64) else {
+        return Err(String::from("limit must be an integer"));
+    };
+    let Some(items) = data.get("amounts").and_then(Value::as_array) else {
+        return Err(String::from("amounts must be an array"));
+    };
+    let mut amounts: Vec<u32> = Vec::new();
+    for item in items {
+        match item.as_i64() {
+            Some(n) if n >= 0 && n <= 1000000000 => amounts.push(n as u32),
+            _ => return Err(String::from("each amount must be an integer from 0 to 1000000000")),
+        }
+    }
+    if limit < 0 || limit > 1000000000 {
+        return Err(String::from("limit must be from 0 to 1000000000"));
+    }
+    let above = count_above(&amounts, limit as u32);
+    data.set("above", Value::from(above as i64));
+    Ok(data)
+}
