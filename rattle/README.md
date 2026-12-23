@@ -15,6 +15,7 @@ contracts and proofs, published by Anthropic as a research preview.
 | [`user_error`](./user_error) | Fail the task with your own message |
 | [`order_total`](./order_total) | Arrays, integers, checked arithmetic, input validation |
 | [`proved_discount`](./proved_discount) | A contract that the build proves |
+| [`proved_count`](./proved_count) | A loop with an exact contract: code, a definition and a loop invariant in three files |
 
 ## Connect an example
 

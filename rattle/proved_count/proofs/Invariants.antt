@@ -1,0 +1,18 @@
+-- What stays true on each turn of the loop in `count_above`:
+-- 1. The count so far plus the count of the rest is the count of all amounts.
+-- 2. The count so far plus the length of the rest is at most the length of all
+--    amounts, so `count += 1` can't overflow.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.usercode.crate.given use count_above-given
+from Rattle.usercode.specs use above
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub count_above {𝓁} : count_above-given {𝓁, _}
+count_above = record {
+  loop-x = λ now. (now.count + above now.limit now.x-iterator ≡ above now.limit now.amounts.now)
+                × (now.count + length now.x-iterator ≤ length now.amounts.now);
+}
